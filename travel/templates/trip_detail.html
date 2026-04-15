@@ -1,0 +1,344 @@
+{% extends "base.html" %}
+
+{% block title %}{{ trip.title }}{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 0 auto;">
+    <h1 style="color: #ff6b9d;">{{ trip.title }}</h1>
+
+    <div style="border: 1px solid #000; padding: 20px; border-radius: 5px; margin-bottom: 20px;">
+        <p><strong>Организатор:</strong> {{ organizer.full_name or organizer.username }}</p>
+        <p><strong>Дата начала:</strong> {{ trip.start_date }}</p>
+        {% if trip.end_date %}<p><strong>Дата окончания:</strong> {{ trip.end_date }}</p>{% endif %}
+        <p><strong>Количество мест:</strong> {{ trip.seats_count }}</p>
+        <p><strong>Статус:</strong> {{ trip.status }}</p>
+        {% if 'login' in session %}
+        {% set user = get_user_by_login(session['login']) %}
+        {% if user and user.user_id == trip.organizer_id and trip.status == 'planned' %}
+        <div style="margin-top: 15px;">
+            <a href="/trip/{{ trip.trip_id }}/edit"
+               style="display: inline-block; padding: 10px 20px; background: #ff6b9d; color: #fff; text-decoration: none; border-radius: 5px; font-weight: bold;">
+                Редактировать поездку
+            </a>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+
+    {% if trip.companion_requirements %}
+    <div style="border: 1px solid #000; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+        <h3 style="margin-top: 0; color: #ff6b9d;">Требования к попутчикам:</h3>
+        <p>{{ trip.companion_requirements }}</p>
+    </div>
+    {% endif %}
+
+    {% if route_points %}
+    <div style="border: 1px solid #000; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+        <h3 style="margin-top: 0; color: #ff6b9d;">Маршрут:</h3>
+        <ol>
+            {% for point in route_points %}
+            <li>{{ point.city_name }}</li>{% endfor %}
+        </ol>
+    </div>
+    {% endif %}
+
+    {% if 'login' in session %}
+    {% set user = get_user_by_login(session['login']) %}
+
+    {% if user %}
+    {% set user_id = user.user_id %}
+    {% set is_organizer = trip.organizer_id == user_id %}
+
+    {% if not is_organizer %}
+    {% set has_applied = false %}
+    {% set application_status = '' %}
+    {% for app in get_user_applications(user_id) %}
+    {% if app.trip_id == trip.trip_id %}
+    {% set has_applied = true %}
+    {% set application_status = app.status %}
+    {% endif %}
+    {% endfor %}
+
+    {% set is_participant = false %}
+    {% for participant in get_trip_participants(trip.trip_id) %}
+    {% if participant.user_id == user_id %}{% set is_participant = true %}{% endif %}
+    {% endfor %}
+
+    {% if trip.status == 'active' %}
+    <div style="border: 1px solid #000; padding: 20px; border-radius: 5px; margin: 20px 0;">
+        <h3 style="margin-top: 0; color: #ff6b9d;">Участие в поездке</h3>
+
+        {% if is_participant %}
+        <p style="font-weight: bold;">Вы участник этой поездки!</p>
+        <p>Организатор подтвердил ваше участие.</p>
+
+        {% elif has_applied %}
+        {% if application_status == 'pending' %}
+        <p style="font-weight: bold;">Заявка на рассмотрении</p>
+        <p>Организатор еще не рассмотрел вашу заявку.</p>
+        {% elif application_status == 'approved' %}
+        <p style="font-weight: bold;">Заявка одобрена</p>
+        <p>Организатор одобрил ваше участие!</p>
+        {% elif application_status == 'rejected' %}
+        <p style="font-weight: bold;">Заявка отклонена</p>
+        <p>Организатор отклонил вашу заявку.</p>
+        {% endif %}
+
+        {% else %}
+        <form method="POST" action="{{ url_for('apply_for_trip', trip_id=trip.trip_id) }}">
+            <div style="margin-bottom: 15px;">
+                <label><strong>Сообщение организатору:</strong></label>
+                <textarea name="message" rows="3" placeholder="Расскажите о себе"
+                          style="width: 100%; padding: 8px; border: 1px solid #000; border-radius: 4px;"></textarea>
+            </div>
+            <button type="submit" style="padding: 10px 20px; background: #ff6b9d; color: #fff; border: none; border-radius: 5px; cursor: pointer; width: 100%;">
+                Подать заявку на участие
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
+    {% elif trip.status == 'completed' %}
+    <div style="border: 1px solid #000; padding: 20px; border-radius: 5px; margin: 20px 0;">
+        <h3 style="margin-top: 0; color: #ff6b9d;">Поездка завершена</h3>
+        <p>Эта поездка уже завершена.</p>
+    </div>
+    {% elif trip.status == 'cancelled' %}
+    <div style="border: 1px solid #000; padding: 20px; border-radius: 5px; margin: 20px 0;">
+        <h3 style="margin-top: 0; color: #ff6b9d;">Поездка отменена</h3>
+        <p>Эта поездка была отменена.</p>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div style="border: 1px solid #000; padding: 20px; border-radius: 5px; margin: 20px 0;">
+        <h3 style="margin-top: 0; color: #ff6b9d;">Это ваша поездка!</h3>
+        <p>Вы являетесь организатором.</p>
+
+        {% if trip.status == 'active' %}
+        <p>Для управления заявками перейдите в <a href="/cabinet?tab=applications" style="color: #ff6b9d;">Заявки</a></p>
+        <div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #000;">
+            <h4>Управление статусом:</h4>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <form method="POST" action="/trip/{{ trip.trip_id }}/update_status" onsubmit="return confirm('Завершить поездку?');">
+                    <input type="hidden" name="status" value="completed">
+                    <button type="submit" style="padding: 8px 15px; background: #ff6b9d; color: #fff; border: none; border-radius: 5px; cursor: pointer;">
+                        Завершить
+                    </button>
+                </form>
+                <form method="POST" action="/trip/{{ trip.trip_id }}/update_status" onsubmit="return confirm('Отменить поездку?');">
+                    <input type="hidden" name="status" value="cancelled">
+                    <button type="submit" style="padding: 8px 15px; background: #000; color: #fff; border: none; border-radius: 5px; cursor: pointer;">
+                        Отменить
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% elif trip.status == 'planned' %}
+        <div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #000;">
+            <h4>Управление статусом:</h4>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <form method="POST" action="/trip/{{ trip.trip_id }}/update_status">
+                    <input type="hidden" name="status" value="active">
+                    <button type="submit" style="padding: 8px 15px; background: #ff6b9d; color: #fff; border: none; border-radius: 5px; cursor: pointer;">
+                        Активировать
+                    </button>
+                </form>
+                <form method="POST" action="/trip/{{ trip.trip_id }}/update_status" onsubmit="return confirm('Отменить поездку?');">
+                    <input type="hidden" name="status" value="cancelled">
+                    <button type="submit" style="padding: 8px 15px; background: #000; color: #fff; border: none; border-radius: 5px; cursor: pointer;">
+                        Отменить
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {% else %}
+    <div style="border: 1px solid #000; padding: 20px; border-radius: 5px; margin: 20px 0;">
+        <h3 style="margin-top: 0; color: #ff6b9d;">Хотите присоединиться?</h3>
+        <p>Для подачи заявки необходимо <a href="/login" style="color: #ff6b9d;">войти</a>.</p>
+        <p>Если у вас еще нет аккаунта, <a href="/register" style="color: #ff6b9d;">зарегистрируйтесь</a>.</p>
+    </div>
+    {% endif %}
+
+    <div style="margin-top: 30px;">
+        <h3 style="color: #ff6b9d;">Участники поездки</h3>
+        {% set participants = get_trip_participants(trip.trip_id) %}
+
+        {% if participants %}
+        <ul>
+            {% for participant in participants %}
+            <li>
+                {{ participant.full_name }} ({{ participant.username }})
+                {% if participant.user_id == trip.organizer_id %}<span style="color: #ff6b9d;"> - организатор</span>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        <p>Всего участников: {{ participants|length }} из {{ trip.seats_count }}</p>
+        {% else %}
+        <p>Пока нет участников кроме организатора</p>
+        {% endif %}
+    </div>
+
+    {% if trip.status == 'completed' %}
+    <div style="margin-top: 30px; border-top: 2px solid #ff6b9d; padding-top: 20px;">
+        <h3 style="color: #ff6b9d;">Отзывы участников</h3>
+
+        {% set reviews = get_trip_reviews(trip.trip_id) %}
+
+        {% if reviews %}
+        {% for review in reviews %}
+        <div style="border: 1px solid #000; padding: 15px; margin-bottom: 15px; border-radius: 5px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <div>
+                    <strong>{{ review.full_name or review.username }}</strong>
+                    <span style="font-size: 0.9em; margin-left: 10px;">{{ review.created_at }}</span>
+                </div>
+                <div>
+                    {% for i in range(5) %}
+                    {% if i < review.rating %}<span style="color: #ff6b9d;">★</span>
+                    {% else %}<span>☆</span>{% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if review.text %}
+            <p style="margin: 10px 0;">{{ review.text }}</p>
+            {% else %}
+            <p style="font-style: italic;">Без комментария</p>
+            {% endif %}
+
+            {% if 'login' in session %}
+            {% set current_user = get_user_by_login(session['login']) %}
+            {% if current_user and (current_user.user_id == review.user_id or current_user.is_admin) %}
+            <div style="margin-top: 10px; text-align: right;">
+                <form method="POST" action="/review/{{ review.review_id }}/delete" onsubmit="return confirm('Удалить этот отзыв?');">
+                    <button type="submit" style="padding: 3px 10px; background: #000; color: #fff; border: none; border-radius: 3px;">
+                        Удалить
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% else %}
+        <p>Пока нет отзывов о этой поездке</p>
+        {% endif %}
+
+        {% if 'login' in session %}
+        {% set user = get_user_by_login(session['login']) %}
+        {% if user and can_review %}
+        <div style="border: 2px dashed #ff6b9d; padding: 20px; border-radius: 5px; margin-top: 20px;">
+            <h4 style="margin-top: 0;">Оставить отзыв о поездке</h4>
+
+            <form method="POST" action="/trip/{{ trip.trip_id }}/add_review">
+                <div style="margin-bottom: 15px;">
+                    <label><strong>Ваша оценка:</strong></label><br>
+                    <div style="font-size: 24px; margin: 10px 0; cursor: pointer;" id="rating-stars">
+                        {% for i in range(1, 6) %}
+                        <span class="star" data-value="{{ i }}" style="margin-right: 5px; cursor: pointer;">☆</span>
+                        {% endfor %}
+                    </div>
+                    <input type="hidden" name="rating" id="rating-value" required>
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label><strong>Комментарий:</strong></label><br>
+                    <textarea name="text" rows="4" placeholder="Поделитесь своими впечатлениями"
+                              style="width: 100%; padding: 8px; border: 1px solid #000; border-radius: 5px;"></textarea>
+                </div>
+
+                <button type="submit" style="padding: 10px 20px; background: #ff6b9d; color: #fff; border: none; border-radius: 5px; cursor: pointer;">
+                    Опубликовать отзыв
+                </button>
+            </form>
+        </div>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const stars = document.querySelectorAll('#rating-stars .star');
+                const ratingInput = document.getElementById('rating-value');
+                ratingInput.value = 5;
+
+                stars.forEach((s, index) => {
+                    if (index < 5) {
+                        s.textContent = '★';
+                        s.style.color = '#ff6b9d';
+                    }
+                });
+
+                stars.forEach(star => {
+                    star.addEventListener('click', function () {
+                        const value = parseInt(this.getAttribute('data-value'));
+                        ratingInput.value = value;
+                        stars.forEach((s, index) => {
+                            if (index < value) {
+                                s.textContent = '★';
+                                s.style.color = '#ff6b9d';
+                            } else {
+                                s.textContent = '☆';
+                                s.style.color = '';
+                            }
+                        });
+                    });
+                });
+            });
+        </script>
+        {% elif has_reviewed %}
+        <div style="border: 1px solid #000; padding: 15px; border-radius: 5px; margin-top: 20px;">
+            <p style="margin: 0;">Вы уже оставили отзыв об этой поездке.</p>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if 'login' in session %}
+    {% set user = get_user_by_login(session['login']) %}
+    {% if user and user.user_id == trip.organizer_id %}
+    <div style="margin-top: 30px; border-top: 2px solid #ff6b9d; padding-top: 20px;">
+        <h3 style="color: #ff6b9d;">Заявки на участие</h3>
+        {% set applications = get_trip_applications(trip.trip_id) %}
+
+        {% if applications %}
+        {% for app in applications %}
+        <div style="border: 1px solid #000; padding: 15px; margin-bottom: 15px; border-radius: 5px;">
+            <p><strong>От:</strong> {{ app.full_name }} ({{ app.username }})</p>
+            {% if app.message %}<p><strong>Сообщение:</strong> {{ app.message }}</p>{% endif %}
+            <p><strong>Статус:</strong> {{ app.status }}</p>
+
+            {% if app.status == 'pending' %}
+            <div style="margin-top: 10px;">
+                <form method="POST" action="/application/{{ app.application_id }}/approve" style="display: inline;">
+                    <button type="submit" style="padding: 5px 15px; background: #ff6b9d; color: #fff; border: none; border-radius: 3px;">
+                        Одобрить
+                    </button>
+                </form>
+                <form method="POST" action="/application/{{ app.application_id }}/reject" style="display: inline; margin-left: 10px;">
+                    <button type="submit" style="padding: 5px 15px; background: #000; color: #fff; border: none; border-radius: 3px;">
+                        Отклонить
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% else %}
+        <p>Пока нет заявок</p>
+        {% endif %}
+    </div>
+    {% endif %}
+    {% endif %}
+
+    <p style="margin-top: 30px;">
+        <a href="/trips" style="color: #ff6b9d;">К списку поездок</a> |
+        <a href="/cabinet" style="color: #ff6b9d;">В кабинет</a> |
+        <a href="/" style="color: #ff6b9d;">На главную</a>
+    </p>
+</div>
+{% endblock %}

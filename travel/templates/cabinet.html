@@ -1,0 +1,432 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Личный кабинет{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1>Личный кабинет</h1>
+    <p>Привет, <strong>{{ session.login }}</strong>!</p>
+
+    <div class="mb-3">
+        <a href="/" class="btn btn-secondary">На главную</a>
+    </div>
+
+    <div class="nav-tabs">
+        {% if role == 'traveler' %}
+        <a href="/cabinet?tab=my_trips" class="tab {% if tab == 'my_trips' %}active{% endif %}">Мои поездки</a>
+        <a href="/cabinet?tab=applications" class="tab {% if tab == 'applications' %}active{% endif %}">Заявки</a>
+        <a href="/cabinet?tab=profile" class="tab {% if tab == 'profile' %}active{% endif %}">Профиль</a>
+        {% elif role == 'admin' %}
+        <a href="/cabinet?tab=users" class="tab {% if tab == 'users' %}active{% endif %}">Пользователи</a>
+        <a href="/cabinet?tab=trips" class="tab {% if tab == 'trips' %}active{% endif %}">Поездки</a>
+        <a href="/cabinet?tab=reviews" class="tab {% if tab == 'reviews' %}active{% endif %}">Отзывы</a>
+        {% endif %}
+        <a href="/logout" class="tab logout">Выйти</a>
+    </div>
+
+    {% if role == 'traveler' %}
+    {% if tab == 'my_trips' %}
+    <div class="section">
+        <h2>Поездки, которые вы организовали</h2>
+        {% if organized_trips %}
+        {% for trip in organized_trips %}
+        <div class="card">
+            <h3><a href="/trip/{{ trip.trip_id }}">{{ trip.title }}</a></h3>
+            <p><strong>Дата:</strong> {{ trip.start_date }}</p>
+            <p><strong>Участников:</strong> {{ trip.participants_count or 0 }}/{{ trip.seats_count }}</p>
+            <p><strong>Статус:</strong> <span class="status">{{ trip.status }}</span></p>
+
+            {% if trip.status == 'active' or trip.status == 'planned' %}
+            <div class="trip-actions">
+                {% if trip.status == 'active' %}
+                <form method="POST" action="/trip/{{ trip.trip_id }}/update_status" onsubmit="return confirm('Завершить поездку?');">
+                    <input type="hidden" name="status" value="completed">
+                    <button type="submit">Завершить</button>
+                </form>
+                {% elif trip.status == 'planned' %}
+                <form method="POST" action="/trip/{{ trip.trip_id }}/update_status">
+                    <input type="hidden" name="status" value="active">
+                    <button type="submit">Активировать</button>
+                </form>
+                {% endif %}
+                <form method="POST" action="/trip/{{ trip.trip_id }}/update_status" onsubmit="return confirm('Отменить поездку?');">
+                    <input type="hidden" name="status" value="cancelled">
+                    <button type="submit">Отменить</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% else %}
+        <p>Вы еще не создавали поездок.</p>
+        {% endif %}
+
+        <h2>Поездки, в которых вы участвуете</h2>
+        {% if participated_trips %}
+        {% for trip in participated_trips %}
+        <div class="card">
+            <h3><a href="/trip/{{ trip.trip_id }}">{{ trip.title }}</a></h3>
+            <p><strong>Организатор:</strong> {{ trip.organizer_name }}</p>
+            <p><strong>Дата:</strong> {{ trip.start_date }}</p>
+            <p><strong>Статус:</strong> <span class="status">{{ trip.status }}</span></p>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p>Вы еще не участвуете в поездках.</p>
+        {% endif %}
+
+        <p><a href="/trip/create" class="btn">Создать новую поездку</a></p>
+    </div>
+
+    {% elif tab == 'applications' %}
+    <div class="section">
+        <h2>Заявки на ваши поездки</h2>
+        {% if trip_applications %}
+        {% for app in trip_applications %}
+        <div class="card">
+            <h3>{{ app.title }}</h3>
+            <p><strong>От:</strong> {{ app.applicant_name }} ({{ app.applicant_username }})</p>
+            <p><strong>Сообщение:</strong> {{ app.message or 'Нет сообщения' }}</p>
+            <p><strong>Дата:</strong> {{ app.created_at }}</p>
+            <div class="app-actions">
+                <form method="POST" action="/application/{{ app.application_id }}/approve">
+                    <button type="submit">Одобрить</button>
+                </form>
+                <form method="POST" action="/application/{{ app.application_id }}/reject">
+                    <button type="submit">Отклонить</button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p>Нет новых заявок.</p>
+        {% endif %}
+
+        <h2>Ваши заявки на участие</h2>
+        {% if user_applications %}
+        {% for app in user_applications %}
+        <div class="card">
+            <h3>{{ app.title }}</h3>
+            <p><strong>Организатор:</strong> {{ app.organizer_name }}</p>
+            <p><strong>Дата:</strong> {{ app.start_date }}</p>
+            <p><strong>Статус:</strong> <span class="status">{{ app.status }}</span></p>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p>Вы еще не подавали заявок на участие.</p>
+        {% endif %}
+    </div>
+
+    {% elif tab == 'profile' %}
+    <div class="section">
+        <h2>Ваш профиль</h2>
+
+        <div class="card">
+            <h3>Редактировать профиль</h3>
+            <form method="POST" action="/profile/update">
+                <input type="text" name="full_name" value="{{ user.full_name or '' }}" placeholder="Полное имя" required>
+                <input type="text" name="city" value="{{ user.city or '' }}" placeholder="Город">
+                <input type="email" name="email" value="{{ user.contact_info or '' }}" placeholder="Email" required>
+                <button type="submit">Сохранить</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>Текущая информация</h3>
+            <p><strong>Имя:</strong> {{ user.full_name or 'Не указано' }}</p>
+            <p><strong>Логин:</strong> {{ user.username }}</p>
+            <p><strong>Город:</strong> {{ user.city or 'Не указан' }}</p>
+            <p><strong>Email:</strong> {{ user.contact_info or 'Не указан' }}</p>
+        </div>
+
+        <div class="card">
+            <h3>Ваши интересы</h3>
+            {% if interests %}
+            <div class="interests-list">
+                {% for interest in interests %}
+                <div class="interest-tag">
+                    {{ interest.type_name }}
+                    <form method="POST" action="/profile/remove_interest">
+                        <input type="hidden" name="interest_type" value="{{ interest.type_name }}">
+                        <button type="submit" class="remove-btn">×</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p>У вас пока нет выбранных интересов.</p>
+            {% endif %}
+
+            {% if vacation_types %}
+            <form method="POST" action="/profile/add_interest" class="add-interest-form">
+                <select name="interest_type">
+                    <option value="">-- Выберите интерес --</option>
+                    {% for vacation_type in vacation_types %}
+                    <option value="{{ vacation_type.type_name }}">{{ vacation_type.type_name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit">Добавить</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% elif role == 'admin' %}
+    <div class="section">
+        <h2>Панель администратора</h2>
+
+        {% if tab == 'users' %}
+        <h3>Пользователи</h3>
+        {% if users_list %}
+        <table>
+            <tr><th>ID</th><th>Имя</th><th>Логин</th></tr>
+            {% for u in users_list %}
+            <tr><td>{{ u.user_id }}</td><td>{{ u.full_name }}</td><td>{{ u.username }}</td></tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <p>Нет пользователей</p>
+        {% endif %}
+
+        {% elif tab == 'trips' %}
+        <h3>Управление поездками</h3>
+        {% if trips_list %}
+        <table>
+            <tr><th>ID</th><th>Название</th><th>Организатор</th><th>Дата</th><th>Статус</th><th>Действия</th></tr>
+            {% for t in trips_list %}
+            <tr>
+                <td>{{ t.trip_id }}</td>
+                <td><a href="/trip/{{ t.trip_id }}">{{ t.title }}</a></td>
+                <td>{{ t.organizer_name }}</td>
+                <td>{{ t.start_date }}</td>
+                <td><span class="status">{{ t.status }}</span></td>
+                <td class="actions">
+                    <a href="/trip/{{ t.trip_id }}">Просмотр</a>
+                    <form method="POST" action="/admin/trip/delete" onsubmit="return confirm('Удалить поездку?');">
+                        <input type="hidden" name="trip_id" value="{{ t.trip_id }}">
+                        <button type="submit">Удалить</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <p>Нет поездок</p>
+        {% endif %}
+
+        {% elif tab == 'reviews' %}
+        <h3>Управление отзывами</h3>
+        {% if reviews_list %}
+        <table>
+            <tr><th>ID</th><th>Поездка</th><th>Пользователь</th><th>Рейтинг</th><th>Текст</th><th>Дата</th><th>Действия</th></tr>
+            {% for review in reviews_list %}
+            <tr>
+                <td>{{ review.review_id }}</td>
+                <td><a href="/trip/{{ review.trip_id }}">{{ review.trip_title|truncate(20) }}</a></td>
+                <td>{{ review.user_name }}<br><small>{{ review.username }}</small></td>
+                <td>
+                    {% for i in range(review.rating) %}★{% endfor %}
+                    {% for i in range(5 - review.rating) %}☆{% endfor %}
+                </td>
+                <td>{{ review.text|truncate(50) }}</td>
+                <td>{% if review.created_at %}{{ review.created_at.strftime('%d.%m.%Y') }}{% else %}-{% endif %}</td>
+                <td class="actions">
+                    <form method="POST" action="/admin/review/delete" onsubmit="return confirm('Удалить этот отзыв?');">
+                        <input type="hidden" name="review_id" value="{{ review.review_id }}">
+                        <button type="submit">Удалить</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <p>Нет отзывов для управления</p>
+        {% endif %}
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<style>
+    .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+
+    h1 {
+        color: #ff6b9d;
+        margin-bottom: 20px;
+    }
+
+    /* Навигация */
+    .nav-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 20px 0;
+        padding-bottom: 15px;
+        border-bottom: 1px solid #ddd;
+    }
+
+    .tab {
+        padding: 8px 15px;
+        background: white;
+        color: black;
+        text-decoration: none;
+        border-radius: 5px;
+        border: 1px solid #ddd;
+    }
+
+        .tab.active {
+            background: #ff6b9d;
+            color: white;
+            border-color: #ff6b9d;
+        }
+
+        .tab.logout {
+            margin-left: auto;
+            background: black;
+            color: white;
+            border-color: black;
+        }
+
+    .card {
+        border: 1px solid #ddd;
+        padding: 20px;
+        margin-bottom: 20px;
+        border-radius: 5px;
+    }
+
+        .card h3 {
+            margin-top: 0;
+        }
+
+            .card h3 a {
+                color: #ff6b9d;
+                text-decoration: none;
+            }
+
+    .btn, button {
+        padding: 8px 15px;
+        background: #ff6b9d;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+    }
+
+    .btn-secondary {
+        background: black;
+        color: white;
+    }
+
+    .status {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-weight: bold;
+        font-size: 14px;
+        background: #f0f0f0;
+        color: black;
+    }
+
+    input, select, textarea {
+        width: 100%;
+        padding: 10px;
+        margin-bottom: 15px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        box-sizing: border-box;
+    }
+
+    .add-interest-form {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+    }
+
+        .add-interest-form select {
+            flex: 1;
+            margin: 0;
+        }
+
+    .trip-actions, .app-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 15px;
+    }
+
+    .actions {
+        display: flex;
+        gap: 10px;
+    }
+
+    .interests-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 15px 0;
+    }
+
+    .interest-tag {
+        background: #f0f0f0;
+        padding: 8px 15px;
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .remove-btn {
+        background: none;
+        border: none;
+        color: black;
+        cursor: pointer;
+        font-size: 16px;
+        padding: 0 5px;
+    }
+
+        .remove-btn:hover {
+            color: #ff6b9d;
+        }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+        border: 1px solid #ddd;
+    }
+
+        table th, table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+
+        table th {
+            background: #f0f0f0;
+            font-weight: bold;
+        }
+
+        table tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+
+        table a {
+            color: #ff6b9d;
+            text-decoration: none;
+        }
+
+    .mb-3 {
+        margin-bottom: 15px;
+    }
+
+    .section {
+        margin-top: 30px;
+    }
+</style>
+{% endblock %}

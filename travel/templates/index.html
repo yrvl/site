@@ -1,0 +1,35 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Главная{% endblock %}
+
+{% block content %}
+<div style="text-align: center; padding: 50px 20px;">
+    <h1 style="color: #ff6b9d; font-size: 2rem; margin-bottom: 15px;">
+        Добро пожаловать!
+    </h1>
+
+    <p style="font-size: 1.1rem; color: #555; max-width: 500px; margin: 0 auto 30px;">
+        Находите попутчиков и путешествуйте вместе!
+    </p>
+
+    {% if 'login' not in session %}
+    <div style="margin-top: 30px;">
+        <a href="/register" class="btn" style="margin-right: 10px;">
+            Регистрация
+        </a>
+        <a href="/login" class="btn">
+            Вход
+        </a>
+    </div>
+    {% else %}
+    <div style="margin-top: 30px;">
+        <a href="/trips" class="btn" style="margin-right: 10px;">
+            Найти поездку!
+        </a>
+        <a href="/cabinet" class="btn">
+            Кабинет
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

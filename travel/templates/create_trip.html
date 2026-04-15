@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Создать поездку{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1>Создать поездку</h1>
+
+    <form method="POST" action="{{ url_for('create_trip') }}">
+        <label>Название: <input type="text" name="title" required placeholder="Например: Поход в горы"></label>
+        <label>Количество мест: <input type="number" name="seats_count" value="2" min="1" required></label>
+        <label>Требования к попутчикам: <textarea name="companion_requirements" rows="3" placeholder="Требования к попутчикам"></textarea></label>
+        <label>Дата начала: <input type="date" name="start_date" required></label>
+        <label>Дата окончания: <input type="date" name="end_date"></label>
+
+        <h2>Маршрут</h2>
+        <div id="route-points">
+            <div class="route-point">
+                <label>
+                    Пункт 1:
+                    <select name="city_1" required>
+                        <option value="">Выберите город</option>
+                        {% for city in cities %}
+                        <option value="{{ city.city_name }}">{{ city.city_name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+            </div>
+        </div>
+
+        <button type="button" onclick="addRoutePoint()">+ Добавить пункт</button>
+        <button type="submit">Создать поездку</button>
+    </form>
+
+    <p><a href="/cabinet">← Назад в кабинет</a></p>
+</div>
+
+<script>
+let pointCount = 1;
+function addRoutePoint() {
+    pointCount++;
+    const newPoint = document.createElement('div');
+    newPoint.className = 'route-point';
+    newPoint.innerHTML = `
+        <label>Пункт ${pointCount}:
+            <select name="city_${pointCount}" required>
+                <option value="">Выберите город</option>
+                {% for city in cities %}
+                <option value="{{ city.city_name }}">{{ city.city_name }}</option>
+                {% endfor %}
+            </select>
+        </label>`;
+    document.getElementById('route-points').appendChild(newPoint);
+}
+</script>
+
+<style>
+    .container {
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+
+    h1, h2 {
+        color: #ff6b9d;
+    }
+
+    h2 {
+        border-top: 2px solid #ff6b9d;
+        padding-top: 20px;
+        margin-top: 20px;
+    }
+
+    form > * {
+        display: block;
+        margin: 15px 0;
+        width: 100%;
+    }
+
+    input, textarea, select {
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+    }
+
+    textarea {
+        min-height: 80px;
+        resize: vertical;
+    }
+
+    .route-point {
+        border: 1px solid #ddd;
+        padding: 15px;
+        border-radius: 5px;
+        margin: 10px 0;
+    }
+
+    button {
+        padding: 10px 20px;
+        background: #ff6b9d;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+    }
+
+        button[type="button"] {
+            background: black;
+            margin-bottom: 20px;
+        }
+
+    a {
+        color: #ff6b9d;
+        text-decoration: none;
+    }
+</style>
+{% endblock %}

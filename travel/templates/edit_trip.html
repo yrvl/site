@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Редактировать поездку: {{ trip.title }}{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 0 auto;">
+    <h1 style="color: #ff6b9d;">Редактировать поездку: {{ trip.title }}</h1>
+
+    <form method="POST" action="/trip/{{ trip.trip_id }}/update">
+        <div style="border: 1px solid #000; padding: 20px; border-radius: 5px; margin-bottom: 20px;">
+            <div style="margin-bottom: 15px;">
+                <label><strong>Название поездки:</strong></label>
+                <input type="text" name="title" value="{{ trip.title }}"
+                       style="width: 100%; padding: 8px; border: 1px solid #000; border-radius: 4px;">
+            </div>
+
+            <div style="margin-bottom: 15px;">
+                <label><strong>Дата начала:</strong></label>
+                <input type="date" name="start_date" value="{{ trip.start_date }}"
+                       style="width: 100%; padding: 8px; border: 1px solid #000; border-radius: 4px;">
+            </div>
+
+            <div style="margin-bottom: 15px;">
+                <label><strong>Дата окончания (необязательно):</strong></label>
+                <input type="date" name="end_date" value="{{ trip.end_date or '' }}"
+                       style="width: 100%; padding: 8px; border: 1px solid #000; border-radius: 4px;">
+            </div>
+
+            <div style="margin-bottom: 15px;">
+                <label><strong>Количество мест:</strong></label>
+                <input type="number" name="seats_count" value="{{ trip.seats_count }}" min="1" max="50"
+                       style="width: 100%; padding: 8px; border: 1px solid #000; border-radius: 4px;">
+            </div>
+
+            <div style="margin-bottom: 15px;">
+                <label><strong>Требования к попутчикам:</strong></label>
+                <textarea name="companion_requirements" rows="4"
+                          style="width: 100%; padding: 8px; border: 1px solid #000; border-radius: 4px; resize: none;">{{ trip.companion_requirements or '' }}</textarea>
+            </div>
+        </div>
+
+        <div style="border: 1px solid #000; padding: 20px; border-radius: 5px; margin-bottom: 20px;">
+            <h3 style="color: #ff6b9d;">Маршрут:</h3>
+            {% for i in range(1, 6) %}
+            <div style="margin-bottom: 10px;">
+                <label>Пункт {{ i }}:</label>
+                {% set city_value = '' %}
+                {% for point in route_points %}
+                {% if point.point_number == i %}
+                {% set city_value = point.city_name %}
+                {% endif %}
+                {% endfor %}
+                <input type="text" name="city_{{ i }}" value="{{ city_value }}"
+                       list="cities{{ i }}" placeholder="Город..."
+                       style="width: 100%; padding: 8px; border: 1px solid #000; border-radius: 4px;">
+                <datalist id="cities{{ i }}">
+                    {% for city in cities %}
+                    <option value="{{ city.name }}">
+                        {% endfor %}
+                </datalist>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <button type="submit" style="padding: 10px 20px; background: #ff6b9d; color: #fff; border: none; border-radius: 5px; cursor: pointer;">
+                Сохранить изменения
+            </button>
+            <a href="/trip/{{ trip.trip_id }}" style="padding: 10px 20px; background: #000; color: #fff; text-decoration: none; border-radius: 5px;">
+                Отмена
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

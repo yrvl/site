@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Вход{% endblock %}
+
+{% block content %}
+<div style="max-width: 400px; margin: 0 auto; padding: 20px;">
+    <h1 style="color: #ff6b9d; text-align: center;">Вход</h1>
+
+    {% with messages = get_flashed_messages() %}
+    {% if messages %}
+    <div style="background: #f8d7da; color: #721c24; padding: 10px; margin: 15px 0; border-radius: 5px;">
+        {{ messages[0] }}
+    </div>
+    {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('login') }}">
+        <div style="margin: 15px 0;">
+            <label style="display: block; margin-bottom: 5px;">Логин:</label>
+            <input type="text" name="login" required
+                   style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+        </div>
+
+        <div style="margin: 15px 0;">
+            <label style="display: block; margin-bottom: 5px;">Пароль:</label>
+            <input type="password" name="password" required
+                   style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+        </div>
+
+        <button type="submit"
+                style="background: #ff6b9d; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; width: 100%;">
+            Войти
+        </button>
+    </form>
+
+    <div style="margin-top: 20px; text-align: center;">
+        <p>
+            <a href="{{ url_for('register') }}" style="color: #ff6b9d;">Регистрация</a> |
+            <a href="{{ url_for('home') }}" style="color: #ff6b9d;">На главную</a>
+        </p>
+    </div>
+</div>
+{% endblock %}
